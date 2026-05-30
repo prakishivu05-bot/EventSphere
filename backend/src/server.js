@@ -1,5 +1,8 @@
 import app from './app.js';
 import sequelize from './config/database.js';
+import { connectRedis } from './config/redis.js';
+import { initializeWorkers } from './services/queue.service.js';
+import { seedDatabase } from './config/seed.js';
 
 const PORT = process.env.PORT || 5000;
 
@@ -15,6 +18,9 @@ const startServer = async () => {
       // Sync structures without erasing database tables
       await sequelize.sync({ alter: true });
       console.log('Database schemas synced successfully.');
+      
+      // Run database seeder
+      await seedDatabase();
     }
   } catch (error) {
     console.error('--------------------------------------------------------');
@@ -22,6 +28,14 @@ const startServer = async () => {
     console.error(`Reason: ${error.message}`);
     console.warn('Starting Express service in mock/sandbox database mode.');
     console.error('--------------------------------------------------------');
+  }
+
+  try {
+    await connectRedis();
+    initializeWorkers();
+    console.log('Redis and BullMQ initialized successfully.');
+  } catch (err) {
+    console.error('Failed to initialize Redis or BullMQ:', err);
   }
 
   app.listen(PORT, () => {

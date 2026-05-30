@@ -2,6 +2,7 @@ import Registration from '../models/registration.model.js';
 import Event from '../models/event.model.js';
 import User from '../models/user.model.js';
 import sequelize from '../config/database.js';
+import jwt from 'jsonwebtoken';
 
 export class RegistrationService {
   static async createRegistration(data) {
@@ -19,8 +20,20 @@ export class RegistrationService {
       throw new Error('Sold out. No available seats remaining for this event.');
     }
 
+    // Check for duplicate registration
+    const existing = await Registration.findOne({
+      where: { eventId: data.eventId, attendeeId: data.attendeeId }
+    });
+    if (existing) {
+      throw new Error('You are already registered for this event.');
+    }
+
+    // Generate secure QR Code string
+    const qrPayload = { eventId: data.eventId, attendeeId: data.attendeeId, timestamp: Date.now() };
+    const qrCode = jwt.sign(qrPayload, process.env.JWT_SECRET || 'eventsphere_access_secret');
+    
     // Create the registration (defaults to PENDING status)
-    return await Registration.create(data);
+    return await Registration.create({ ...data, qrCode });
   }
 
   static async getAllRegistrations(filters = {}) {

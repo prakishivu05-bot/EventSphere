@@ -8,9 +8,11 @@ import {
   getParticipantCount,
   getRevenueSummary,
   getAttendanceAnalytics,
+  getEventAttendees,
 } from '../controllers/event.controller.js';
 import { protect, authorize } from '../middlewares/auth.middleware.js';
 import { validate } from '../middlewares/validation.middleware.js';
+import { cacheMiddleware } from '../middlewares/cache.middleware.js';
 
 const router = express.Router();
 
@@ -34,11 +36,11 @@ const idValidation = {
 
 // Routes Definitions
 router.route('/')
-  .get(getAllEvents)
+  .get(cacheMiddleware(300), getAllEvents)
   .post(protect, authorize('ADMIN', 'ORGANIZER'), validate(eventValidation), createEvent);
 
 router.route('/:id')
-  .get(validate(idValidation), getEventById)
+  .get(validate(idValidation), cacheMiddleware(300), getEventById)
   .put(protect, authorize('ADMIN', 'ORGANIZER'), validate({ ...idValidation, body: eventValidation.body }), updateEvent)
   .delete(protect, authorize('ADMIN', 'ORGANIZER'), validate(idValidation), deleteEvent);
 
@@ -46,5 +48,6 @@ router.route('/:id')
 router.get('/:id/participant-count', protect, validate(idValidation), getParticipantCount);
 router.get('/:id/revenue-summary', protect, authorize('ADMIN', 'ORGANIZER'), validate(idValidation), getRevenueSummary);
 router.get('/:id/attendance-analytics', protect, authorize('ADMIN', 'ORGANIZER'), validate(idValidation), getAttendanceAnalytics);
+router.get('/:id/attendees', protect, validate(idValidation), getEventAttendees);
 
 export default router;

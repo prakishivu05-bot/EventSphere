@@ -1,0 +1,291 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  ORGANIZER
+  ADMIN
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum TicketStatus {
+  ACTIVE
+  USED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum RegistrationStatus {
+  CONFIRMED
+  WAITLISTED
+  CANCELLED
+}
+
+model User {
+  id            String    @id @default(uuid())
+  name          String
+  email         String    @unique
+  password_hash String
+  role          Role      @default(USER)
+  avatar_url    String?
+  bio           String?
+  phone         String?
+  is_verified   Boolean   @default(false)
+  is_active     Boolean   @default(true)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+  last_login_at DateTime?
+  deleted_at    DateTime? // Soft delete
+
+  events             Event[]
+  tickets            Ticket[]
+  payments           Payment[]
+  registrations      Registration[]
+  reviews            Review[]
+  notifications      Notification[]
+  user_interests     UserInterest[]
+  certificates       Certificate[]
+  
+  followers          Follow[] @relation("UserFollowers")
+  following          Follow[] @relation("UserFollowing")
+  checked_in_tickets Ticket[] @relation("CheckedInBy")
+
+  @@index([email])
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  icon        String?
+  color       String?
+  description String?
+
+  events         Event[]
+  user_interests UserInterest[]
+}
+
+model Event {
+  id              String      @id @default(uuid())
+  title           String
+  slug            String      @unique
+  description     String?
+  cover_image_url String?
+  
+  organizer_id    String
+  organizer       User        @relation(fields: [organizer_id], references: [id], onDelete: Cascade)
+  
+  category_id     String?
+  category        Category?   @relation(fields: [category_id], references: [id], onDelete: SetNull)
+
+  location        String?
+  lat             Float?
+  lng             Float?
+  is_online       Boolean     @default(false)
+  meeting_link    String?
+  
+  start_datetime  DateTime
+  end_datetime    DateTime
+  timezone        String
+  
+  status          EventStatus @default(DRAFT)
+  max_capacity    Int?
+  is_private      Boolean     @default(false)
+  is_featured     Boolean     @default(false)
+  tags            String[]
+  
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
+  deleted_at      DateTime?
+
+  ticket_types    TicketType[]
+  tickets         Ticket[]
+  payments        Payment[]
+  registrations   Registration[]
+  reviews         Review[]
+  event_analytics EventAnalytics[]
+  certificates    Certificate[]
+
+  @@index([start_datetime])
+}
+
+model TicketType {
+  id             String    @id @default(uuid())
+  event_id       String
+  event          Event     @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  
+  name           String
+  description    String?
+  price          Decimal   @default(0)
+  currency       String    @default("USD")
+  quantity_total Int
+  quantity_sold  Int       @default(0)
+  
+  sale_start     DateTime?
+  sale_end       DateTime?
+  is_free        Boolean   @default(false)
+  is_active      Boolean   @default(true)
+
+  tickets        Ticket[]
+  registrations  Registration[]
+}
+
+model Ticket {
+  id             String       @id @default(uuid())
+  ticket_type_id String
+  ticket_type    TicketType   @relation(fields: [ticket_type_id], references: [id], onDelete: Cascade)
+  
+  event_id       String
+  event          Event        @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  
+  user_id        String
+  user           User         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  
+  qr_code_token  String       @unique @default(uuid())
+  qr_code_url    String?
+  status         TicketStatus @default(ACTIVE)
+  
+  checked_in_at  DateTime?
+  checked_in_by  String?
+  checker        User?        @relation("CheckedInBy", fields: [checked_in_by], references: [id], onDelete: SetNull)
+  
+  issued_at      DateTime     @default(now())
+  payment_id     String?
+
+  @@index([qr_code_token])
+  @@index([event_id])
+  @@index([user_id])
+}
+
+model Payment {
+  id             String        @id @default(uuid())
+  user_id        String
+  user           User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  
+  event_id       String
+  event          Event         @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  
+  amount         Decimal
+  currency       String        @default("USD")
+  status         PaymentStatus @default(PENDING)
+  payment_method String?
+  transaction_id String?
+  
+  created_at     DateTime      @default(now())
+}
+
+model Registration {
+  id             String             @id @default(uuid())
+  user_id        String
+  user           User               @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  
+  event_id       String
+  event          Event              @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  
+  ticket_type_id String
+  ticket_type    TicketType         @relation(fields: [ticket_type_id], references: [id], onDelete: Cascade)
+  
+  status         RegistrationStatus @default(CONFIRMED)
+  registered_at  DateTime           @default(now())
+  notes          String?
+
+  @@unique([user_id, event_id])
+}
+
+model Review {
+  id                   String   @id @default(uuid())
+  event_id             String
+  event                Event    @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  
+  user_id              String
+  user                 User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  
+  rating               Int      // 1-5
+  comment              String?
+  is_verified_attendee Boolean  @default(false)
+  
+  created_at           DateTime @default(now())
+  updated_at           DateTime @updatedAt
+
+  @@unique([user_id, event_id])
+}
+
+model Notification {
+  id         String   @id @default(uuid())
+  user_id    String
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  
+  title      String
+  message    String
+  type       String
+  is_read    Boolean  @default(false)
+  action_url String?
+  
+  created_at DateTime @default(now())
+}
+
+model UserInterest {
+  id          String   @id @default(uuid())
+  user_id     String
+  user        User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  
+  category_id String
+  category    Category @relation(fields: [category_id], references: [id], onDelete: Cascade)
+}
+
+model EventAnalytics {
+  id            String   @id @default(uuid())
+  event_id      String
+  event         Event    @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  
+  date          DateTime @db.Date
+  views         Int      @default(0)
+  clicks        Int      @default(0)
+  registrations Int      @default(0)
+  revenue       Decimal  @default(0)
+}
+
+model Certificate {
+  id                 String   @id @default(uuid())
+  user_id            String
+  user               User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  
+  event_id           String
+  event              Event    @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  
+  certificate_url    String
+  issued_at          DateTime @default(now())
+  certificate_number String   @unique
+}
+
+model Follow {
+  id           String   @id @default(uuid())
+  follower_id  String
+  follower     User     @relation("UserFollowing", fields: [follower_id], references: [id], onDelete: Cascade)
+  
+  following_id String
+  following    User     @relation("UserFollowers", fields: [following_id], references: [id], onDelete: Cascade)
+  
+  created_at   DateTime @default(now())
+  
+  @@unique([follower_id, following_id])
+}

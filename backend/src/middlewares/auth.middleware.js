@@ -1,56 +1,29 @@
-import jwt from 'jsonwebtoken';
-import User from '../models/user.model.js';
+import { verifyToken } from '../utils/jwt.js';
 
-export const protect = async (req, res, next) => {
-  let token;
-
-  // Retrieve token from Authorization header (Bearer token)
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    token = req.headers.authorization.split(' ')[1];
+export const authenticate = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'Authentication required' });
   }
 
-  if (!token) {
-    return res.status(401).json({
-      success: false,
-      message: 'Access denied. No token provided.',
-    });
+  const token = authHeader.split(' ')[1];
+  const decoded = verifyToken(token, process.env.JWT_SECRET || 'fallback_secret');
+  
+  if (!decoded) {
+    return res.status(401).json({ message: 'Invalid or expired access token' });
   }
 
-  try {
-    // Verify token signature
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'sandbox_developer_secret_token_129381203');
-
-    // Retrieve corresponding user from DB
-    const user = await User.findByPk(decoded.id);
-
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid session. User not found.',
-      });
-    }
-
-    // Append authenticated user details to request object
-    req.user = user;
-    next();
-  } catch (error) {
-    console.error('JWT Verification Error:', error.message);
-    return res.status(401).json({
-      success: false,
-      message: 'Access denied. Session has expired or is invalid.',
-    });
-  }
+  req.user = decoded; // { id, role, email }
+  next();
 };
 
-// Role Authorization middleware scaffold (e.g. authorize('ADMIN', 'ORGANIZER'))
-export const authorize = (...roles) => {
+export const authorize = (roles = []) => {
   return (req, res, next) => {
     if (!req.user || !roles.includes(req.user.role)) {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied. You do not have permissions for this action.',
-      });
+      return res.status(403).json({ message: 'Forbidden: Insufficient role permissions' });
     }
     next();
   };
 };
+
+export const protect = authenticate;

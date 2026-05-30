@@ -1,585 +1,280 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-// UI and Logic Components
+import { Search, MapPin, Calendar as CalendarIcon, Filter, ChevronRight, Users, Sparkles, TrendingUp, Star, Bell } from 'lucide-react';
 import { Button } from '../components/ui/Button';
-import { SpotlightCard } from '../components/ui/SpotlightCard';
-import { CanvasParticles } from '../components/ui/CanvasParticles';
-import { AnimatedCounter } from '../components/ui/AnimatedCounter';
-import { AIShowcase } from '../components/ui/AIShowcase';
-import { AnalyticsPreview } from '../components/ui/AnalyticsPreview';
-import { TestimonialsCarousel } from '../components/ui/TestimonialsCarousel';
+import { Card } from '../components/ui/Card';
+import { useRecommendationStore, scoreEvent } from '../stores/useRecommendationStore';
+import { AIScoreBadge } from '../components/ai/AIEventCard';
+import { useAuthStore } from '../stores/useAuthStore';
+import { useNotificationStore } from '../stores/useNotificationStore';
 
-// Icons
-import {
-  Sparkles,
-  Calendar,
-  Zap,
-  Shield,
-  ArrowRight,
-  Layers,
-  Bot,
-  Activity,
-  QrCode,
-  FileCheck,
-  CheckCircle2,
-  Mail,
-  Lock,
-  Globe
-} from 'lucide-react';
+const MOCK_CATEGORIES = ['All', 'Technology', 'Music', 'Business', 'Art', 'Food', 'Sports'];
+
+const FEATURED_EVENTS = [
+  { id: 1, title: 'Global Tech Summit 2026', image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&q=80', date: 'Jul 15-18, 2026', location: 'San Francisco, CA', price: '₹4,999', organizer: 'TechX', attendees: 2500, category: 'Technology' },
+  { id: 2, title: 'Neon Dreams Music Festival', image: 'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&q=80', date: 'Aug 05, 2026', location: 'Miami, FL', price: '₹2,500', organizer: 'Rave Corp', attendees: 8400, category: 'Music' },
+  { id: 3, title: 'Founder Founders Pitch Night', image: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&q=80', date: 'Sep 12, 2026', location: 'Online', price: 'Free', organizer: 'StartupGen', attendees: 450, category: 'Business' }
+];
+
+const EVENTS_FEED = [
+  ...FEATURED_EVENTS,
+  { id: 4, title: 'Design System Masterclass', image: 'https://images.unsplash.com/photo-1561070791-2526d30994b5?auto=format&fit=crop&q=80', date: 'Oct 01, 2026', location: 'London, UK', price: '₹1,500', organizer: 'UI/UX Pro', attendees: 120, category: 'Art' },
+  { id: 5, title: 'Web3 & Crypto Meetup', image: 'https://images.unsplash.com/photo-1621504450181-5d156fd1a46b?auto=format&fit=crop&q=80', date: 'Oct 15, 2026', location: 'Dubai, UAE', price: 'Free', organizer: 'Crypto Guild', attendees: 300, category: 'Technology' },
+  { id: 6, title: 'Vegan Food Expo', image: 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&q=80', date: 'Nov 20, 2026', location: 'Austin, TX', price: '₹500', organizer: 'Green Eats', attendees: 1200, category: 'Food' },
+];
 
 export const Landing = () => {
   const navigate = useNavigate();
-  const heroTriggerRef = useRef(null);
-  const [emailValue, setEmailValue] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
+  const [activeCategory, setActiveCategory] = useState('All');
+  const { preferences, quizCompleted } = useRecommendationStore();
+  const { isAuthenticated } = useAuthStore();
+  const { getUnreadCount } = useNotificationStore();
+  const unreadCount = getUnreadCount();
 
-  useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
+  const [q, setQ] = useState('');
+  const [city, setCity] = useState('');
 
-    // Fade-in sections on scroll
-    const sections = gsap.utils.toArray('.scroll-reveal-section');
-    sections.forEach((sec) => {
-      gsap.fromTo(
-        sec,
-        { opacity: 0, y: 50 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 1,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: sec,
-            start: 'top 85%',
-            toggleActions: 'play none none none',
-          },
-        }
-      );
-    });
+  const handleSearchSubmit = () => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (city) params.set('city', city);
+    navigate(`/search?${params.toString()}`);
+  };
 
-    // Bento grid reveal stagger
-    gsap.fromTo(
-      '.bento-item',
-      { opacity: 0, y: 40 },
-      {
-        opacity: 1,
-        y: 0,
-        duration: 0.8,
-        stagger: 0.15,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '.bento-grid-container',
-          start: 'top 80%',
-          toggleActions: 'play none none none',
-        },
-      }
-    );
-
-    // Parallax scrolling for floating hero cards
-    gsap.to('.hero-float-card-left', {
-      yPercent: -25,
-      rotate: -12,
-      ease: 'none',
-      scrollTrigger: {
-        trigger: heroTriggerRef.current,
-        start: 'top top',
-        end: 'bottom top',
-        scrub: 1,
-      },
-    });
-
-    gsap.to('.hero-float-card-right', {
-      yPercent: -35,
-      rotate: 15,
-      ease: 'none',
-      scrollTrigger: {
-        trigger: heroTriggerRef.current,
-        start: 'top top',
-        end: 'bottom top',
-        scrub: 1,
-      },
-    });
-
-    return () => {
-      ScrollTrigger.getAll().forEach((t) => t.kill());
-    };
-  }, []);
-
-  const handleSubscribeSubmit = (e) => {
-    e.preventDefault();
-    if (emailValue.trim()) {
-      setSubscribed(true);
-      setEmailValue('');
-      setTimeout(() => setSubscribed(false), 5000);
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      handleSearchSubmit();
     }
   };
 
   return (
-    <div className="min-h-screen bg-background relative flex flex-col justify-between overflow-x-hidden bg-grid-pattern">
-      {/* Cinematic Animated Background Elements */}
-      <CanvasParticles density={70} speed={0.4} />
-
-      {/* Decorative blurred blobs */}
-      <div className="absolute top-[-10%] left-[-15%] h-[70vh] w-[70vw] rounded-full bg-brand-purple/10 blur-[130px] pointer-events-none z-0" />
-      <div className="absolute bottom-[30%] right-[-15%] h-[60vh] w-[60vw] rounded-full bg-brand-cyan/8 blur-[130px] pointer-events-none z-0" />
-      <div className="absolute top-[50%] left-[50%] -translate-x-1/2 -translate-y-1/2 h-[50vh] w-[50vw] rounded-full bg-brand-pink/5 blur-[150px] pointer-events-none z-0" />
-
+    <div className="min-h-screen bg-[#0a0a0a] text-white overflow-x-hidden font-sans">
       {/* Top Navbar */}
-      <header className="flex h-20 items-center justify-between px-6 md:px-12 border-b border-card-border/40 backdrop-blur-md sticky top-0 z-50">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-tr from-brand-cyan via-brand-purple to-brand-pink text-white shadow-glow-purple/20">
-            <Layers className="h-5 w-5" />
+      <header className="flex h-20 items-center justify-between px-6 md:px-12 border-b border-white/10 backdrop-blur-md sticky top-0 z-50">
+        <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-tr from-[#6C47FF] to-[#00C896] text-white shadow-lg">
+            <Sparkles className="h-5 w-5" />
           </div>
-          <span className="text-lg font-black tracking-wider text-white">
-            EventSphere<span className="bg-gradient-to-r from-brand-cyan to-brand-purple bg-clip-text text-transparent">AI</span>
-          </span>
+          <span className="text-lg font-black tracking-wider text-white">EventSphere</span>
         </div>
-        
-        {/* Navigation Middle (Desktop) */}
-        <nav className="hidden md:flex items-center gap-8 text-xs font-semibold text-brand-muted">
-          <a href="#features" className="hover:text-white transition-colors">Features</a>
-          <a href="#ai-engine" className="hover:text-white transition-colors">AI Engine</a>
-          <a href="#analytics" className="hover:text-white transition-colors">Analytics</a>
-          <a href="#testimonials" className="hover:text-white transition-colors">Reviews</a>
-        </nav>
-
-        <div className="flex gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/login')}>
-            Sign In
-          </Button>
-          <Button variant="primary" size="sm" onClick={() => navigate('/register')}>
-            Get Started
-          </Button>
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => navigate('/recommendations')}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#6C47FF]/10 border border-[#6C47FF]/30 rounded-full text-[#a78bfa] text-sm font-bold hover:bg-[#6C47FF]/20 transition-all"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            For You
+          </button>
+          <button
+            onClick={() => navigate('/live')}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500/10 border border-red-500/30 rounded-full text-red-400 text-sm font-bold hover:bg-red-500/20 transition-all"
+          >
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+            </span>
+            LIVE
+          </button>
+          {isAuthenticated ? (
+            <>
+              <button 
+                onClick={() => navigate('/notifications')}
+                className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-gray-400 hover:text-white transition-colors"
+                aria-label="Notifications"
+              >
+                <Bell className="h-4.5 w-4.5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-red-500 text-[9px] font-black text-white animate-pulse">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+              <Button onClick={() => navigate('/dashboard')} className="bg-[#6C47FF] hover:bg-[#5835e5]">Go to Dashboard</Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" onClick={() => navigate('/login')} className="hover:bg-white/5">Sign In</Button>
+              <Button onClick={() => navigate('/register')} className="bg-[#6C47FF] hover:bg-[#5835e5]">Create Account</Button>
+            </>
+          )}
         </div>
       </header>
 
-      {/* Main Landing Content Container */}
-      <main className="flex-1 relative z-10 w-full">
+      {/* Hero Search Section */}
+      <section className="relative pt-24 pb-16 px-6 max-w-7xl mx-auto flex flex-col items-center text-center">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#6C47FF]/20 rounded-full blur-[120px] pointer-events-none -z-10"></div>
+        <h1 className="text-5xl md:text-7xl font-black tracking-tight mb-6">
+          Discover incredible <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#6C47FF] to-[#00C896]">events</span>
+        </h1>
+        <p className="text-lg text-gray-400 mb-10 max-w-2xl">Find the best tech summits, music festivals, and networking meetups near you or online.</p>
         
-        {/* 1. HERO SECTION */}
-        <section 
-          ref={heroTriggerRef}
-          className="relative min-h-[90vh] flex flex-col items-center justify-center text-center px-6 pt-16 pb-24 max-w-6xl mx-auto overflow-visible hero-trigger"
-        >
-          {/* Floating Card Left (Parallax) */}
-          <div className="hidden lg:block absolute left-[-60px] top-[30%] hero-float-card-left z-20 pointer-events-none select-none">
-            <div className="glass-panel border-white/10 p-5 rounded-2xl bg-black/60 shadow-glass w-64 rotate-[-6deg] backdrop-blur-lg">
-              <div className="flex justify-between items-start mb-3">
-                <div>
-                  <div className="h-2.5 w-16 bg-brand-cyanGlow border border-brand-cyan/20 rounded-full text-[8px] text-brand-cyan flex items-center justify-center font-bold px-1 py-0.5">
-                    GATE ENTRY
-                  </div>
-                  <h5 className="text-xs font-bold text-white mt-1">Sarah Connor</h5>
+        {/* Search Bar */}
+        <div className="w-full max-w-4xl bg-white/5 border border-white/10 rounded-full p-2 flex flex-col md:flex-row items-center gap-2 backdrop-blur-md shadow-2xl">
+          <div className="flex-1 flex items-center px-4 w-full">
+            <Search className="w-5 h-5 text-gray-400 mr-3" />
+            <input 
+              type="text" 
+              placeholder="Search events..." 
+              value={q}
+              onChange={e => setQ(e.target.value)}
+              onKeyDown={handleKeyDown}
+              className="w-full bg-transparent border-none text-white outline-none py-2" 
+            />
+          </div>
+          <div className="hidden md:block w-[1px] h-8 bg-white/10"></div>
+          <div className="flex-1 flex items-center px-4 w-full">
+            <MapPin className="w-5 h-5 text-gray-400 mr-3" />
+            <input 
+              type="text" 
+              placeholder="Location or Online" 
+              value={city}
+              onChange={e => setCity(e.target.value)}
+              onKeyDown={handleKeyDown}
+              className="w-full bg-transparent border-none text-white outline-none py-2" 
+            />
+          </div>
+          <Button onClick={handleSearchSubmit} className="w-full md:w-auto rounded-full bg-[#00C896] hover:bg-[#00b085] text-black font-bold px-8">Find Events</Button>
+        </div>
+      </section>
+
+      {/* Featured Carousel */}
+      <section className="px-6 py-12 max-w-7xl mx-auto">
+        <div className="flex items-center justify-between mb-8">
+          <h2 className="text-2xl font-bold flex items-center gap-2"><TrendingUp className="text-[#6C47FF]" /> Featured Experiences</h2>
+          <div className="flex gap-2">
+            <button className="p-2 rounded-full border border-white/10 hover:bg-white/5"><ChevronRight className="w-5 h-5 rotate-180" /></button>
+            <button className="p-2 rounded-full border border-white/10 hover:bg-white/5"><ChevronRight className="w-5 h-5" /></button>
+          </div>
+        </div>
+        <div className="flex gap-6 overflow-x-auto pb-8 snap-x hide-scrollbar">
+          {FEATURED_EVENTS.map(ev => (
+            <div key={ev.id} className="min-w-[320px] md:min-w-[600px] h-[350px] rounded-3xl overflow-hidden relative group cursor-pointer snap-center" onClick={() => navigate(`/events/${ev.id}`)}>
+              <img src={ev.image} alt={ev.title} className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent"></div>
+              <div className="absolute bottom-0 left-0 p-8 w-full">
+                <span className="px-3 py-1 bg-[#6C47FF]/80 backdrop-blur text-white text-xs font-bold rounded-full mb-3 inline-block">{ev.category}</span>
+                <h3 className="text-3xl font-black text-white mb-2">{ev.title}</h3>
+                <div className="flex flex-wrap items-center gap-4 text-sm text-gray-300">
+                  <span className="flex items-center gap-1"><CalendarIcon className="w-4 h-4" /> {ev.date}</span>
+                  <span className="flex items-center gap-1"><MapPin className="w-4 h-4" /> {ev.location}</span>
                 </div>
-                <div className="h-7 w-7 rounded-full bg-emerald-500/10 flex items-center justify-center border border-emerald-500/20 text-emerald-400">
-                  <CheckCircle2 className="h-4 w-4" />
-                </div>
-              </div>
-              <p className="text-[10px] text-brand-muted mb-3">Ticket: VIP Suite Access</p>
-              <div className="flex justify-between items-center text-[8px] font-mono text-zinc-500">
-                <span>SECTOR 7 GALA</span>
-                <span>STATUS: VERIFIED</span>
               </div>
             </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Main Feed with Filters */}
+      <section className="px-6 py-12 max-w-7xl mx-auto flex flex-col md:flex-row gap-8">
+        
+        {/* Sidebar Filters */}
+        <aside className="w-full md:w-64 flex-shrink-0 space-y-8">
+          <div className="flex items-center gap-2 font-bold text-lg border-b border-white/10 pb-4">
+            <Filter className="w-5 h-5" /> Filters
           </div>
-
-          {/* Floating Card Right (Parallax) */}
-          <div className="hidden lg:block absolute right-[-60px] top-[22%] hero-float-card-right z-20 pointer-events-none select-none">
-            <div className="glass-panel border-white/10 p-5 rounded-2xl bg-black/60 shadow-glass w-64 rotate-[8deg] backdrop-blur-lg">
-              <div className="flex justify-between items-start mb-3">
-                <div>
-                  <div className="h-2.5 w-16 bg-brand-purpleGlow border border-brand-purple/20 rounded-full text-[8px] text-brand-purple flex items-center justify-center font-bold px-1 py-0.5">
-                    AI DESIGNS
-                  </div>
-                  <h5 className="text-xs font-bold text-white mt-1">OMNI RAVE PASS</h5>
-                </div>
-                <div className="h-7 w-7 rounded-full bg-brand-purpleGlow flex items-center justify-center border border-brand-purple/20 text-brand-purple animate-pulse">
-                  <Sparkles className="h-4 w-4" />
-                </div>
-              </div>
-              <p className="text-[10px] text-brand-muted mb-3">Layout generation complete</p>
-              <div className="h-1.5 w-full bg-zinc-950 rounded-full overflow-hidden">
-                <div className="h-full bg-gradient-to-r from-brand-cyan to-brand-purple w-full" />
-              </div>
-            </div>
-          </div>
-
-          {/* Floating badge */}
-          <motion.div 
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="inline-flex items-center gap-2.5 rounded-full border border-brand-cyan/35 bg-brand-cyanGlow px-4.5 py-1.8 text-xs text-brand-cyan mb-8 shadow-glow-cyan/15 hover:border-brand-cyan/50 hover:bg-brand-cyanGlow/30 transition-all cursor-pointer"
-          >
-            <Sparkles className="h-3.5 w-3.5 animate-pulse" />
-            <span className="font-bold tracking-wide">Introducing EventSphere AI v1.0</span>
-          </motion.div>
-
-          {/* Main Title Heading */}
-          <motion.h1 
-            initial={{ opacity: 0, y: 25 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.15 }}
-            className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black tracking-tight text-white mb-6 leading-[1.05]"
-          >
-            SaaS Architecture for <br />
-            <span className="bg-gradient-to-r from-brand-cyan via-brand-purple to-brand-pink bg-clip-text text-transparent text-glow-cyan">
-              Futuristic Event Management
-            </span>
-          </motion.h1>
-
-          {/* Description Paragraph */}
-          <motion.p 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.3 }}
-            className="text-md sm:text-lg md:text-xl text-brand-muted max-w-3xl mb-12 leading-relaxed"
-          >
-            Deploy high-performance event landing copy, automated certificate builders, static check-in gates, and live analytics dashboards in a single command.
-          </motion.p>
-
-          {/* Hero CTAs */}
-          <motion.div 
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.45 }}
-            className="flex flex-col sm:flex-row gap-4 mb-20 w-full sm:w-auto z-30"
-          >
-            <Button 
-              variant="primary" 
-              size="lg" 
-              iconRight={<ArrowRight className="h-4.5 w-4.5" />} 
-              onClick={() => navigate('/register')}
-              className="w-full sm:w-auto font-bold px-8 shadow-glow-cyan/20"
-            >
-              Deploy Your First Event
-            </Button>
-            <Button 
-              variant="secondary" 
-              size="lg" 
-              onClick={() => navigate('/login')}
-              className="w-full sm:w-auto font-bold px-8"
-            >
-              Access Demo Sandbox
-            </Button>
-          </motion.div>
-        </section>
-
-        {/* 2. STATS / METRICS SECTION */}
-        <section className="border-y border-card-border/50 bg-black/40 backdrop-blur-md relative z-20 py-16 scroll-reveal-section">
-          <div className="max-w-6xl mx-auto px-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-4 text-center">
-              <div>
-                <h4 className="text-3xl md:text-4xl font-extrabold text-white">
-                  <AnimatedCounter value={250} suffix="K+" />
-                </h4>
-                <p className="text-xs text-brand-muted uppercase font-bold tracking-widest mt-2">Check-ins Processed</p>
-              </div>
-              <div>
-                <h4 className="text-3xl md:text-4xl font-extrabold text-white">
-                  <AnimatedCounter value={99.9} decimals={1} suffix="%" />
-                </h4>
-                <p className="text-xs text-brand-muted uppercase font-bold tracking-widest mt-2">Gateway Uptime</p>
-              </div>
-              <div>
-                <h4 className="text-3xl md:text-4xl font-extrabold text-white">
-                  <AnimatedCounter value={1200} suffix="+" />
-                </h4>
-                <p className="text-xs text-brand-muted uppercase font-bold tracking-widest mt-2">Active Organizations</p>
-              </div>
-              <div>
-                <h4 className="text-3xl md:text-4xl font-extrabold text-white">
-                  <AnimatedCounter value={15} suffix="M+" />
-                </h4>
-                <p className="text-xs text-brand-muted uppercase font-bold tracking-widest mt-2">Gross Transacted</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 3. BENTO FEATURE GRID */}
-        <section id="features" className="py-28 max-w-6xl mx-auto px-6 scroll-reveal-section bento-grid-container">
-          <div className="text-center mb-16">
-            <span className="text-[10px] tracking-widest font-black text-brand-cyan uppercase">Core Architecture</span>
-            <h2 className="text-3xl md:text-5xl font-black text-white mt-2">Engineered to scale. Built to amaze.</h2>
-            <p className="text-brand-muted text-sm max-w-xl mx-auto mt-4 leading-relaxed">
-              Every detail is optimized for high performance, smooth interactions, and absolute reliability.
-            </p>
-          </div>
-
-          {/* Bento Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Bento Item 1: Large Col Span 2 */}
-            <SpotlightCard className="bento-item md:col-span-2 group min-h-[300px] flex flex-col justify-between" glowColor="rgba(139, 92, 246, 0.12)">
-              <div className="flex h-10 w-10 rounded-lg bg-brand-purpleGlow border border-brand-purple/20 items-center justify-center mb-6">
-                <Bot className="h-5 w-5 text-brand-purple" />
-              </div>
-              <div>
-                <h3 className="text-lg md:text-xl font-bold text-white mb-2">AI Coprocessor Engine</h3>
-                <p className="text-xs text-brand-muted leading-relaxed max-w-lg">
-                  EventSphere’s layout engines synthesize beautiful flyers, draft attendee newsletters, structure schedule outlines, and build landing copywriting dynamically.
-                </p>
-              </div>
-              <div className="mt-8 border-t border-card-border/50 pt-4 flex items-center justify-between text-[10px] text-brand-purple font-mono">
-                <span>MODULE: COGNITIVE SCHEMA SYNTHESIS</span>
-                <span>LATENCY: ~180ms</span>
-              </div>
-            </SpotlightCard>
-
-            {/* Bento Item 2: Col Span 1 */}
-            <SpotlightCard className="bento-item flex flex-col justify-between" glowColor="rgba(6, 182, 212, 0.12)">
-              <div className="flex h-10 w-10 rounded-lg bg-brand-cyanGlow border border-brand-cyan/20 items-center justify-center mb-6">
-                <QrCode className="h-5 w-5 text-brand-cyan" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-white mb-2">High-Speed QR Entry</h3>
-                <p className="text-xs text-brand-muted leading-relaxed">
-                  Fast, cryptographically secure QR ticket builds featuring static, dynamic, and offline check-in credentials.
-                </p>
-              </div>
-              <div className="mt-8 border-t border-card-border/50 pt-4 text-[10px] text-brand-cyan font-mono">
-                <span>GATEWAY SECURITY: CRYPTO_VERIFY</span>
-              </div>
-            </SpotlightCard>
-
-            {/* Bento Item 3: Col Span 1 */}
-            <SpotlightCard className="bento-item flex flex-col justify-between" glowColor="rgba(236, 72, 153, 0.12)">
-              <div className="flex h-10 w-10 rounded-lg bg-pink-500/10 border border-pink-500/20 items-center justify-center mb-6">
-                <Activity className="h-5 w-5 text-pink-500" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-white mb-2">Live Analytics Feed</h3>
-                <p className="text-xs text-brand-muted leading-relaxed">
-                  Real-time reporting dashboards visualizing user entry counts, revenue graphs, ticket tier breakdowns, and gate activity.
-                </p>
-              </div>
-              <div className="mt-8 border-t border-card-border/50 pt-4 text-[10px] text-pink-500 font-mono">
-                <span>STREAM: WS://LIVE_PERF.EVENTS</span>
-              </div>
-            </SpotlightCard>
-
-            {/* Bento Item 4: Col Span 2 */}
-            <SpotlightCard className="bento-item md:col-span-2 flex flex-col justify-between" glowColor="rgba(139, 92, 246, 0.12)">
-              <div className="flex h-10 w-10 rounded-lg bg-brand-purpleGlow border border-brand-purple/20 items-center justify-center mb-6">
-                <Lock className="h-5 w-5 text-brand-purple" />
-              </div>
-              <div>
-                <h3 className="text-lg md:text-xl font-bold text-white mb-2">Secure SaaS Architecture</h3>
-                <p className="text-xs text-brand-muted leading-relaxed max-w-lg">
-                  Enterprise-grade authentication with secure, encrypted JWT cookies, route defenses, and isolated client workspaces mapping events to custom domains.
-                </p>
-              </div>
-              <div className="mt-8 border-t border-card-border/50 pt-4 flex items-center justify-between text-[10px] text-brand-purple font-mono">
-                <span>STANDARD: JWT AUTH / SHA-256</span>
-                <span>Uptime: 99.99%</span>
-              </div>
-            </SpotlightCard>
-
-            {/* Bento Item 5: Col Span 1 */}
-            <SpotlightCard className="bento-item flex flex-col justify-between" glowColor="rgba(6, 182, 212, 0.12)">
-              <div className="flex h-10 w-10 rounded-lg bg-brand-cyanGlow border border-brand-cyan/20 items-center justify-center mb-6">
-                <FileCheck className="h-5 w-5 text-brand-cyan" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-white mb-2">Auto Certificates</h3>
-                <p className="text-xs text-brand-muted leading-relaxed">
-                  Deploy dynamic certificate layouts that automatically sign and email PDF credentials to attendees upon event checkout.
-                </p>
-              </div>
-              <div className="mt-8 border-t border-card-border/50 pt-4 text-[10px] text-brand-cyan font-mono">
-                <span>MAILING PIPE: SMTP / NODE_MAIL</span>
-              </div>
-            </SpotlightCard>
-          </div>
-        </section>
-
-        {/* 4. INTERACTIVE AI PLAYGROUND SHOWCASE */}
-        <section id="ai-engine" className="py-24 border-t border-card-border/40 bg-black/20 scroll-reveal-section">
-          <div className="max-w-6xl mx-auto px-6">
-            <div className="text-center mb-16">
-              <span className="text-[10px] tracking-widest font-black text-brand-purple uppercase">Synthesizer Sandbox</span>
-              <h2 className="text-3xl md:text-5xl font-black text-white mt-2">See EventSphere AI in Action</h2>
-              <p className="text-brand-muted text-sm max-w-xl mx-auto mt-4 leading-relaxed">
-                Click a prompt preset below to simulate how the model dynamically renders layouts, ticket details, and marketing copies.
-              </p>
-            </div>
-            
-            <AIShowcase />
-          </div>
-        </section>
-
-        {/* 5. ANALYTICS PREVIEW SECTION */}
-        <section id="analytics" className="py-24 border-t border-card-border/40 scroll-reveal-section">
-          <div className="max-w-6xl mx-auto px-6">
-            <div className="text-center mb-16">
-              <span className="text-[10px] tracking-widest font-black text-brand-cyan uppercase">Live Operations</span>
-              <h2 className="text-3xl md:text-5xl font-black text-white mt-2">Monitor entry flow in real time</h2>
-              <p className="text-brand-muted text-sm max-w-xl mx-auto mt-4 leading-relaxed">
-                Your check-in systems connect automatically to EventSphere telemetry, aggregating entries and displaying stats instantly.
-              </p>
-            </div>
-
-            <AnalyticsPreview />
-          </div>
-        </section>
-
-        {/* 6. TESTIMONIALS SECTION */}
-        <section id="testimonials" className="py-24 border-t border-card-border/40 bg-black/20 scroll-reveal-section">
-          <div className="max-w-6xl mx-auto px-6">
-            <div className="text-center mb-16">
-              <span className="text-[10px] tracking-widest font-black text-brand-purple uppercase">Global Impact</span>
-              <h2 className="text-3xl md:text-5xl font-black text-white mt-2">Loved by event architects</h2>
-              <p className="text-brand-muted text-sm max-w-xl mx-auto mt-4 leading-relaxed">
-                See how leading technology startups and creators deploy EventSphere to supercharge entry channels.
-              </p>
-            </div>
-
-            <TestimonialsCarousel />
-          </div>
-        </section>
-
-        {/* 7. HIGH-IMPACT CTA SECTION */}
-        <section className="py-28 max-w-5xl mx-auto px-6 scroll-reveal-section">
-          <div className="relative group rounded-3xl overflow-hidden border border-white/10 p-10 md:p-16 text-center">
-            {/* Background neon mesh glow */}
-            <div className="absolute inset-0 bg-black/80 z-0" />
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-72 w-72 rounded-full bg-brand-cyan/10 blur-[100px] pointer-events-none group-hover:scale-110 transition-transform duration-1000 z-0" />
-            
-            <div className="relative z-10 space-y-6">
-              <span className="inline-flex items-center gap-2.5 rounded-full border border-brand-purple/35 bg-brand-purpleGlow px-4 py-1 text-xs text-brand-purple">
-                <Zap className="h-3.5 w-3.5 animate-pulse" />
-                <span className="font-bold">Instant Setup</span>
-              </span>
-              
-              <h2 className="text-3xl md:text-6xl font-black tracking-tight text-white max-w-2xl mx-auto">
-                Ready to deploy your next high-performance event?
-              </h2>
-
-              <p className="text-brand-muted text-sm md:text-md max-w-lg mx-auto">
-                Initialize EventSphere AI and start generating tickets, certificate workflows, and check-in schedules in less than 3 minutes.
-              </p>
-
-              <div className="pt-4 flex flex-col sm:flex-row gap-4 justify-center items-center w-full sm:w-auto">
-                <Button 
-                  variant="primary" 
-                  size="lg" 
-                  iconRight={<ArrowRight className="h-4.5 w-4.5" />} 
-                  onClick={() => navigate('/register')}
-                  className="w-full sm:w-auto font-bold px-8 shadow-glow-cyan/20"
-                >
-                  Create Account Now
-                </Button>
-                <Button 
-                  variant="secondary" 
-                  size="lg" 
-                  onClick={() => navigate('/login')}
-                  className="w-full sm:w-auto font-bold px-8"
-                >
-                  Contact Systems Architect
-                </Button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-      </main>
-
-      {/* 8. FOOTER */}
-      <footer className="border-t border-card-border/40 bg-black/60 backdrop-blur-md relative z-20 py-16 text-xs text-brand-muted">
-        <div className="max-w-6xl mx-auto px-6 grid grid-cols-1 md:grid-cols-12 gap-10">
           
-          {/* Logo & Pitch */}
-          <div className="md:col-span-4 space-y-4">
-            <div className="flex items-center gap-2 text-white">
-              <div className="flex h-7 w-7 items-center justify-center rounded bg-gradient-to-tr from-brand-cyan to-brand-purple text-white">
-                <Layers className="h-4 w-4" />
-              </div>
-              <span className="font-black text-sm tracking-wide">
-                EventSphere<span className="text-brand-cyan">AI</span>
-              </span>
-            </div>
-            <p className="leading-relaxed">
-              Design, check in, and verify at scale. Next-generation platform engineered with JWT defenses, static QR gates, and cognitive AI layout generators.
-            </p>
-            <div className="text-[10px] text-zinc-600 font-mono">
-              IP GATEWAY: 192.168.10.254 | SECURE ENGINE SSL
-            </div>
-          </div>
-
-          {/* Links Column 1: Product */}
-          <div className="md:col-span-2 space-y-3">
-            <h6 className="font-bold text-white uppercase tracking-wider text-[10px]">Product</h6>
-            <ul className="space-y-2">
-              <li><a href="#features" className="hover:text-white transition-colors">Features</a></li>
-              <li><a href="#ai-engine" className="hover:text-white transition-colors">AI Engine</a></li>
-              <li><a href="#analytics" className="hover:text-white transition-colors">Analytics Feed</a></li>
-              <li><a href="#testimonials" className="hover:text-white transition-colors">Reviews</a></li>
-            </ul>
-          </div>
-
-          {/* Links Column 2: Resources */}
-          <div className="md:col-span-2 space-y-3">
-            <h6 className="font-bold text-white uppercase tracking-wider text-[10px]">Resources</h6>
-            <ul className="space-y-2">
-              <li><a href="#" className="hover:text-white transition-colors">API Docs</a></li>
-              <li><a href="#" className="hover:text-white transition-colors">Security Sandbox</a></li>
-              <li><a href="#" className="hover:text-white transition-colors">Uptime Telemetry</a></li>
-              <li><a href="#" className="hover:text-white transition-colors">Support Channels</a></li>
-            </ul>
-          </div>
-
-          {/* Links Column 3: Newsletter Sign-up */}
-          <div className="md:col-span-4 space-y-4">
-            <h6 className="font-bold text-white uppercase tracking-wider text-[10px]">Stay Updated</h6>
-            <p className="leading-relaxed">
-              Subscribe to receive updates on architectural improvements, API capabilities, and engine updates.
-            </p>
-            
-            {subscribed ? (
-              <div className="p-3.5 rounded-lg border border-emerald-500/20 bg-emerald-500/5 text-emerald-400 text-xs font-semibold flex items-center gap-2">
-                <CheckCircle2 className="h-4.5 w-4.5" />
-                <span>Subscription successful. Thank you!</span>
-              </div>
-            ) : (
-              <form onSubmit={handleSubscribeSubmit} className="flex gap-2">
-                <input
-                  type="email"
-                  required
-                  placeholder="name@domain.com"
-                  value={emailValue}
-                  onChange={(e) => setEmailValue(e.target.value)}
-                  className="flex-1 bg-black/40 border border-card-border hover:border-brand-muted/30 focus:border-brand-cyan rounded-lg px-3 py-2 text-xs text-white placeholder-brand-muted outline-none transition-all"
-                />
-                <button
-                  type="submit"
-                  className="bg-white hover:bg-zinc-200 text-black px-4 py-2 rounded-lg text-xs font-extrabold transition-all active:scale-95"
-                >
-                  Subscribe
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
-
-        {/* Bottom copyright */}
-        <div className="max-w-6xl mx-auto px-6 border-t border-card-border/40 mt-12 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-[10px]">
           <div>
-            &copy; {new Date().getFullYear()} EventSphere AI. All rights reserved.
+            <h4 className="font-semibold mb-3 text-gray-300">Categories</h4>
+            <div className="flex flex-wrap gap-2">
+              {MOCK_CATEGORIES.map(cat => (
+                <button 
+                  key={cat} 
+                  onClick={() => setActiveCategory(cat)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${activeCategory === cat ? 'bg-[#6C47FF] text-white' : 'bg-white/5 text-gray-400 hover:bg-white/10'}`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="flex gap-6">
-            <a href="#" className="hover:text-white transition-colors">Privacy Policy</a>
-            <a href="#" className="hover:text-white transition-colors">Terms of Operations</a>
-            <a href="#" className="hover:text-white transition-colors flex items-center gap-1">
-              <span>Security Audits</span>
-              <Globe className="h-3 w-3" />
-            </a>
+
+          <div>
+            <h4 className="font-semibold mb-3 text-gray-300">Date Range</h4>
+            <div className="space-y-2 text-sm text-gray-400">
+              <label className="flex items-center gap-2 cursor-pointer hover:text-white"><input type="radio" name="date" className="accent-[#00C896]" defaultChecked /> Any Time</label>
+              <label className="flex items-center gap-2 cursor-pointer hover:text-white"><input type="radio" name="date" className="accent-[#00C896]" /> Today</label>
+              <label className="flex items-center gap-2 cursor-pointer hover:text-white"><input type="radio" name="date" className="accent-[#00C896]" /> This Week</label>
+              <label className="flex items-center gap-2 cursor-pointer hover:text-white"><input type="radio" name="date" className="accent-[#00C896]" /> This Month</label>
+            </div>
+          </div>
+
+          <div>
+            <h4 className="font-semibold mb-3 text-gray-300">Price</h4>
+            <div className="space-y-2 text-sm text-gray-400">
+              <label className="flex items-center gap-2 cursor-pointer hover:text-white"><input type="checkbox" className="accent-[#00C896]" /> Free</label>
+              <label className="flex items-center gap-2 cursor-pointer hover:text-white"><input type="checkbox" className="accent-[#00C896]" /> Paid</label>
+            </div>
+          </div>
+
+          <div>
+            <h4 className="font-semibold mb-3 text-gray-300">Format</h4>
+            <div className="space-y-2 text-sm text-gray-400">
+              <label className="flex items-center gap-2 cursor-pointer hover:text-white"><input type="checkbox" className="accent-[#00C896]" defaultChecked /> In Person</label>
+              <label className="flex items-center gap-2 cursor-pointer hover:text-white"><input type="checkbox" className="accent-[#00C896]" defaultChecked /> Online</label>
+            </div>
+          </div>
+        </aside>
+
+        {/* Event Grid */}
+        <div className="flex-1">
+          <div className="flex justify-between items-center mb-6">
+            <h2 className="text-2xl font-bold">Upcoming Events</h2>
+            <select className="bg-white/5 border border-white/10 rounded-md p-2 text-sm text-white outline-none">
+              <option>Sort by: Popularity</option>
+              <option>Sort by: Date</option>
+              <option>Sort by: Price (Low to High)</option>
+            </select>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {EVENTS_FEED.map(ev => {
+              const aiScore = quizCompleted ? scoreEvent(ev, preferences) : null;
+              return (
+                <Card key={ev.id} className="group overflow-hidden bg-white/5 border-white/10 hover:border-[#6C47FF]/50 transition-all flex flex-col h-full cursor-pointer" onClick={() => navigate(`/events/${ev.id}`)}>
+                  <div className="relative h-48 overflow-hidden">
+                    <img src={ev.image} alt={ev.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                    <div className="absolute top-3 right-3 bg-black/60 backdrop-blur px-2 py-1 rounded text-xs font-bold border border-white/10">{ev.price}</div>
+                    
+                    {aiScore && (
+                      <div className="absolute top-3 left-3 z-10">
+                        <AIScoreBadge score={aiScore} />
+                      </div>
+                    )}
+                    
+                    {/* Hover Quick Action */}
+                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <Button className="bg-[#6C47FF] hover:bg-[#5835e5] shadow-lg shadow-[#6C47FF]/30">View Details</Button>
+                    </div>
+                  </div>
+                  <div className="p-5 flex flex-col flex-1">
+                    <div className="flex items-center justify-between text-xs text-[#00C896] font-semibold mb-2 uppercase tracking-wide">
+                      {ev.category}
+                    </div>
+                    <h3 className="text-lg font-bold mb-2 line-clamp-2 flex-1 group-hover:text-[#6C47FF] transition-colors">{ev.title}</h3>
+                    <div className="space-y-1.5 text-sm text-gray-400 mb-4">
+                      <div className="flex items-center gap-2"><CalendarIcon className="w-4 h-4" /> {ev.date}</div>
+                      <div className="flex items-center gap-2"><MapPin className="w-4 h-4" /> {ev.location}</div>
+                    </div>
+                    <div className="pt-4 border-t border-white/10 flex items-center justify-between text-xs text-gray-500">
+                      <span className="font-medium text-gray-300">By {ev.organizer}</span>
+                      <span className="flex items-center gap-1"><Users className="w-3 h-3" /> {ev.attendees}</span>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          <div className="mt-12 text-center">
+            <Button variant="outline" className="border-white/20 text-white hover:bg-white/10 px-8 py-6 rounded-full font-bold">Load More Events</Button>
           </div>
         </div>
+      </section>
+      
+      {/* Footer minimal */}
+      <footer className="border-t border-white/10 py-12 mt-20 text-center text-gray-500 text-sm">
+        <p>&copy; 2026 EventSphere AI. All rights reserved.</p>
       </footer>
-
     </div>
   );
 };

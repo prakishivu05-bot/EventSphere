@@ -1,6 +1,7 @@
 import RegistrationService from '../services/registration.service.js';
 import ApiResponse from '../utils/apiResponse.js';
 import asyncHandler from '../utils/asyncHandler.js';
+import { Activity, Event, User } from '../models/index.js';
 
 export const createRegistration = asyncHandler(async (req, res) => {
   // If not admin, force attendeeId to be the current logged-in user
@@ -10,6 +11,20 @@ export const createRegistration = asyncHandler(async (req, res) => {
   };
 
   const registration = await RegistrationService.createRegistration(registrationData);
+  const [event, attendee] = await Promise.all([
+    Event.findByPk(registration.eventId, { attributes: ['id', 'title'] }),
+    User.findByPk(registration.attendeeId, { attributes: ['id', 'name'] })
+  ]);
+
+  if (event && attendee) {
+    await Activity.create({
+      userId: attendee.id,
+      type: 'REGISTRATION',
+      text: `${attendee.name} registered for ${event.title}`,
+      eventId: event.id
+    });
+  }
+
   return ApiResponse.success(res, 'Registered for event successfully.', registration, 201);
 });
 

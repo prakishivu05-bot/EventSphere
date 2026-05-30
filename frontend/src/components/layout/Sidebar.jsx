@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { cn } from '../../utils/cn';
 import { 
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 
 export const Sidebar = () => {
+  const { t } = useTranslation();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
@@ -25,9 +27,11 @@ export const Sidebar = () => {
   };
 
   const navItems = [
-    { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-    { name: 'Events', path: '/events', icon: Calendar },
-    { name: 'Settings', path: '/settings', icon: Settings },
+    { name: t('nav.dashboard'), path: '/dashboard', icon: LayoutDashboard },
+    { name: t('nav.events'), path: '/events', icon: Calendar },
+    { name: t('nav.analytics'), path: '/analytics', icon: Sparkles },
+    ...(user?.role === 'ADMIN' ? [{ name: t('nav.moderation'), path: '/moderation', icon: Shield }] : []),
+    { name: t('nav.settings'), path: '/settings', icon: Settings },
   ];
 
   return (
@@ -54,6 +58,7 @@ export const Sidebar = () => {
       {/* Collapse Toggle Button */}
       <button
         onClick={() => setIsCollapsed(!isCollapsed)}
+        aria-label={isCollapsed ? t('common.openMenu') : t('common.close')}
         className="absolute -right-3 top-10 flex h-6 w-6 items-center justify-center rounded-full border border-card-border bg-card text-brand-muted hover:text-white transition-colors"
       >
         {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
@@ -104,10 +109,10 @@ export const Sidebar = () => {
                 <span className="text-sm font-bold text-white uppercase">{user?.name?.slice(0, 2) || 'US'}</span>
               </div>
               <div className="flex flex-col min-w-0">
-                <span className="text-sm font-medium text-white truncate">{user?.name || 'User Profile'}</span>
+                <span className="text-sm font-medium text-white truncate">{user?.name || t('common.userProfile')}</span>
                 <span className="text-xs text-brand-muted truncate flex items-center gap-1">
                   <Shield className="h-3 w-3 text-brand-cyan" />
-                  {user?.role || 'Guest'}
+                  {user?.role || t('common.guest')}
                 </span>
               </div>
             </div>
@@ -121,7 +126,8 @@ export const Sidebar = () => {
             <button
               onClick={handleLogout}
               className="text-brand-muted hover:text-rose-500 rounded-lg p-1.5 transition-colors"
-              title="Logout"
+              title={t('nav.logout')}
+              aria-label={t('nav.logout')}
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -132,7 +138,8 @@ export const Sidebar = () => {
           <button
             onClick={handleLogout}
             className="w-full flex justify-center text-brand-muted hover:text-rose-500 rounded-lg p-2.5 mt-2 bg-white/5 transition-colors border border-white/5"
-            title="Logout"
+            title={t('nav.logout')}
+            aria-label={t('nav.logout')}
           >
             <LogOut className="h-5 w-5" />
           </button>

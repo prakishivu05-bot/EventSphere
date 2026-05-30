@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { PageWrapper } from '../../components/layout/PageWrapper';
 import { useEventStore } from '../../stores/useEventStore';
 import { useAuthStore } from '../../stores/useAuthStore';
+import { useSocialStore } from '../../stores/useSocialStore';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { SpotlightCard } from '../../components/ui/SpotlightCard';
@@ -25,16 +27,77 @@ import {
   Download,
   Check,
   Shield,
-  FileText
+  FileText,
+  Pin,
+  Megaphone
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import { Share2, Map as MapIcon, Star as StarIcon, Send } from 'lucide-react';
+import { SEO } from '../../components/seo/SEO';
+import { formatCurrency, formatDate, formatNumber } from '../../utils/locale';
 
 export const EventDetails = () => {
+  const { t } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
   const { events, toggleBookmark, updateEvent } = useEventStore();
   const { user } = useAuthStore();
   const canvasRef = useRef(null);
+  const chatEndRef = useRef(null);
+
+  // Social & networking states — API-backed
+  const { 
+    following, follow, unfollow, isFollowing, attendees,
+    fetchAttendees, fetchChatMessages, sendChatMessage, sendTypingStatus,
+    startChatPolling, stopChatPolling, getChatMessages,
+    pinnedMessages, typingUsers, isLoadingChat, togglePinMessage
+  } = useSocialStore();
+  const [selectedProfileCard, setSelectedProfileCard] = useState(null);
+  const [chatInput, setChatInput] = useState('');
+  const [isAnnouncementMode, setIsAnnouncementMode] = useState(false);
+  const chatMessages = getChatMessages(id);
+  const eventPinned = pinnedMessages[id] || [];
+  const eventTyping = typingUsers[id] || [];
+
+  // Fetch attendees and chat from API on mount
+  useEffect(() => {
+    if (id) {
+      fetchAttendees(id);
+      fetchChatMessages(id);
+      startChatPolling(id);
+    }
+    return () => {
+      if (id) stopChatPolling(id);
+    };
+  }, [id]);
+
+  // Auto-scroll chat to bottom on new messages
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chatMessages]);
+
+  // Typing indicator debounce
+  const typingTimeoutRef = useRef(null);
+  const handleChatInputChange = useCallback((e) => {
+    setChatInput(e.target.value);
+    if (e.target.value.trim()) {
+      sendTypingStatus(id, true);
+      clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = setTimeout(() => {
+        sendTypingStatus(id, false);
+      }, 3000);
+    }
+  }, [id, sendTypingStatus]);
+
+  const handleSendChat = (e) => {
+    e.preventDefault();
+    if (!chatInput.trim()) return;
+    sendChatMessage(id, user?.name || 'You', chatInput, { isAnnouncement: isAnnouncementMode });
+    setChatInput('');
+    setIsAnnouncementMode(false);
+    sendTypingStatus(id, false);
+    clearTimeout(typingTimeoutRef.current);
+  };
 
   // Find current event details
   const event = events.find((evt) => evt.id === id);
@@ -204,9 +267,7 @@ export const EventDetails = () => {
       alert('Space capacity fully occupied.');
       return;
     }
-    // Update store state
-    updateEvent(event.id, { registered: event.registered + 1 });
-    localStorage.setItem(`registered_${event.id}`, 'true');
+    navigate(`/checkout/${event.id}`);
   };
 
   // Unregister Ticket flow
@@ -247,6 +308,21 @@ export const EventDetails = () => {
 
   return (
     <PageWrapper className="space-y-8 animate-fade-in pb-16">
+      <SEO
+        title={`${event.title} | EventSphere AI`}
+        description={event.description}
+        image={event.banner || '/icons/icon-512.svg'}
+        type="event"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'Event',
+          name: event.title,
+          description: event.description,
+          startDate: event.date,
+          location: { '@type': 'Place', name: event.location },
+          offers: { '@type': 'Offer', price: priceValue, priceCurrency: 'USD' }
+        }}
+      />
       {/* 1. BACK BUTTON & TITLE ACCENT */}
       <div className="flex items-center justify-between">
         <Link 
@@ -254,19 +330,31 @@ export const EventDetails = () => {
           className="inline-flex items-center gap-2 text-xs font-bold text-brand-muted hover:text-brand-cyan transition-all"
         >
           <ArrowLeft className="h-4 w-4" />
-          BACK TO EVENT HORIZON
+          {t('events.backToEvents')}
         </Link>
-        <button
-          onClick={() => toggleBookmark(event.id)}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all ${
-            event.bookmarked
-              ? 'bg-brand-pink/10 border-brand-pink/35 text-brand-pink shadow-[0_0_12px_rgba(236,72,153,0.1)]'
-              : 'border-card-border bg-black/40 text-brand-muted hover:text-white'
-          }`}
-        >
-          <Bookmark className={`h-3.5 w-3.5 ${event.bookmarked ? 'fill-brand-pink text-brand-pink' : ''}`} />
-          {event.bookmarked ? 'Bookmarked' : 'Bookmark Space'}
-        </button>
+        <div className="flex gap-2">
+          <button
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-card-border bg-black/40 text-brand-muted hover:text-white transition-all text-xs font-bold"
+            onClick={() => {
+              navigator.clipboard.writeText(window.location.href);
+              alert('Link copied to clipboard!');
+            }}
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            {t('events.share')}
+          </button>
+          <button
+            onClick={() => toggleBookmark(event.id)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all ${
+              event.bookmarked
+                ? 'bg-brand-pink/10 border-brand-pink/35 text-brand-pink shadow-[0_0_12px_rgba(236,72,153,0.1)]'
+                : 'border-card-border bg-black/40 text-brand-muted hover:text-white'
+            }`}
+          >
+            <Bookmark className={`h-3.5 w-3.5 ${event.bookmarked ? 'fill-brand-pink text-brand-pink' : ''}`} />
+            {event.bookmarked ? t('events.bookmarked') : t('events.bookmark')}
+          </button>
+        </div>
       </div>
 
       {/* 2. MAIN LAYOUT DECK: Grid layout */}
@@ -313,6 +401,202 @@ export const EventDetails = () => {
             <p className="text-brand-muted text-sm sm:text-base leading-relaxed whitespace-pre-line">
               {event.description}
             </p>
+          </Card>
+
+          {/* Attendees Avatars & Map Embed */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Card className="p-6 border-card-border bg-zinc-950/40 backdrop-blur-md space-y-4">
+              <h3 className="text-lg font-bold text-white border-b border-card-border/40 pb-2 flex items-center gap-2">
+                <Users className="h-4 w-4 text-brand-purple" />
+                Who's Going? ({Object.keys(attendees).length} nodes)
+              </h3>
+              <div className="space-y-3 max-h-48 overflow-y-auto pr-1">
+                {Object.values(attendees).map(att => {
+                  const isAttFollowing = following.includes(att.id);
+                  return (
+                    <div 
+                      key={att.id} 
+                      onClick={() => setSelectedProfileCard(att)}
+                      className="flex items-center justify-between p-2 bg-white/5 hover:bg-white/10 border border-white/5 hover:border-white/10 rounded-xl transition-all cursor-pointer group"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-brand-cyan to-brand-purple flex items-center justify-center font-bold text-xs text-white">
+                          {att.avatar}
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-white group-hover:text-[#6C47FF] transition-colors">{att.name}</div>
+                          <div className="text-[10px] text-gray-500 font-semibold">{att.mutualEvents} mutual events</div>
+                          {att.mutualInterests?.length > 0 && (
+                            <div className="text-[10px] text-brand-cyan font-semibold truncate max-w-[150px]">
+                              {att.mutualInterests.join(', ')}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isAttFollowing) unfollow(att.id);
+                          else follow(att.id);
+                        }}
+                        className={`text-[10px] font-bold px-2.5 py-1 rounded-md border transition-all ${
+                          isAttFollowing 
+                            ? 'border-red-500/30 text-red-400 hover:bg-red-500/10' 
+                            : 'border-white/10 text-gray-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {isAttFollowing ? 'Unfollow' : 'Follow'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+
+            <Card className="p-6 border-card-border bg-zinc-950/40 backdrop-blur-md space-y-4">
+              <h3 className="text-lg font-bold text-white border-b border-card-border/40 pb-2 flex items-center gap-2">
+                <MapIcon className="h-4 w-4 text-emerald-400" />
+                Physical Coordinate Map
+              </h3>
+              <div className="w-full h-32 bg-zinc-900 rounded-lg overflow-hidden border border-card-border/40 relative">
+                 <iframe 
+                   title="Event Map"
+                   width="100%" 
+                   height="100%" 
+                   frameBorder="0" 
+                   scrolling="no" 
+                   marginHeight="0" 
+                   marginWidth="0" 
+                   src={`https://maps.google.com/maps?q=${encodeURIComponent(event.location)}&t=&z=13&ie=UTF8&iwloc=&output=embed`}
+                 ></iframe>
+                 {/* Glass overlay to maintain futuristic aesthetic */}
+                 <div className="absolute inset-0 bg-brand-cyan/5 pointer-events-none mix-blend-overlay"></div>
+              </div>
+            </Card>
+          </div>
+
+          {/* GROUP CHAT ROOM PANEL — Enhanced */}
+          <Card className="p-6 border-card-border bg-zinc-950/40 backdrop-blur-md space-y-4">
+            <div className="flex justify-between items-center border-b border-card-border/40 pb-2">
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <Users className="h-4 w-4 text-brand-cyan" />
+                Live Space Chat Room
+              </h3>
+              <span className="flex items-center gap-1 text-[10px] text-[#00C896] font-bold border border-[#00C896]/20 bg-[#00C896]/10 px-2 py-0.5 rounded-full">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
+                </span>
+                LIVE CHANNEL
+              </span>
+            </div>
+
+            {/* Pinned Messages Header */}
+            {eventPinned.length > 0 && (
+              <div className="p-3 bg-amber-950/20 border border-amber-500/20 rounded-xl space-y-2">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-400 uppercase tracking-wider">
+                  <Pin className="h-3 w-3" />
+                  Pinned ({eventPinned.length})
+                </div>
+                {eventPinned.slice(0, 2).map(pin => (
+                  <div key={pin.id} className="flex items-start gap-2 text-xs">
+                    <div className="w-5 h-5 rounded-full bg-amber-500/20 flex items-center justify-center text-[8px] font-bold text-amber-300 flex-shrink-0 mt-0.5">
+                      {typeof pin.avatar === 'string' && pin.avatar.length <= 3 ? pin.avatar : pin.sender?.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div>
+                      <span className="font-bold text-amber-200">{pin.sender}</span>
+                      <span className="text-amber-100/70 ml-1.5">{pin.text}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            
+            <div className="h-60 overflow-y-auto space-y-2.5 p-3 bg-black/40 border border-white/5 rounded-xl flex flex-col">
+              {chatMessages.map(msg => (
+                <div key={msg.id} className={`flex flex-col max-w-[85%] ${msg.isMe ? 'ml-auto items-end' : 'mr-auto items-start'}`}>
+                  {/* Announcement banner */}
+                  {msg.isAnnouncement && (
+                    <div className="flex items-center gap-1 mb-0.5">
+                      <Megaphone className="h-3 w-3 text-amber-400" />
+                      <span className="text-[9px] font-bold text-amber-400 uppercase tracking-wider">Announcement</span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-1.5 text-[9px] text-gray-500">
+                    <span className="font-bold text-gray-300">{msg.sender}</span>
+                    {msg.role === 'ORGANIZER' && (
+                      <span className="px-1 py-px bg-brand-purple/20 text-brand-purple rounded text-[8px] font-bold">HOST</span>
+                    )}
+                    <span>{msg.time}</span>
+                    <button
+                      type="button"
+                      onClick={() => togglePinMessage(id, msg.id)}
+                      className={`p-0.5 rounded hover:bg-white/10 ${msg.isPinned ? 'text-amber-400' : 'text-gray-600 hover:text-amber-300'}`}
+                      title={msg.isPinned ? 'Unpin message' : 'Pin message'}
+                    >
+                      <Pin className="h-2.5 w-2.5" />
+                    </button>
+                  </div>
+                  <div className={`p-2.5 rounded-xl text-xs mt-1 leading-normal ${
+                    msg.isAnnouncement
+                      ? 'bg-amber-500/15 border border-amber-500/25 text-amber-100 rounded-tl-none'
+                      : msg.isMe 
+                        ? 'bg-[#6C47FF] text-white rounded-tr-none' 
+                        : 'bg-white/5 border border-white/10 text-gray-300 rounded-tl-none'
+                  }`}>
+                    {msg.text}
+                  </div>
+                </div>
+              ))}
+              <div ref={chatEndRef} />
+            </div>
+
+            {/* Typing indicator */}
+            {eventTyping.length > 0 && (
+              <div className="flex items-center gap-2 px-3 text-[10px] text-gray-400 font-semibold">
+                <div className="flex gap-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-brand-cyan animate-bounce" style={{ animationDelay: '0ms' }}></span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-brand-cyan animate-bounce" style={{ animationDelay: '150ms' }}></span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-brand-cyan animate-bounce" style={{ animationDelay: '300ms' }}></span>
+                </div>
+                <span>{eventTyping.join(', ')} {eventTyping.length === 1 ? 'is' : 'are'} typing…</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setIsAnnouncementMode(value => !value)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[10px] font-bold transition-all ${
+                  isAnnouncementMode
+                    ? 'border-amber-500/35 bg-amber-500/10 text-amber-300'
+                    : 'border-white/10 bg-black/30 text-gray-400 hover:text-white'
+                }`}
+              >
+                <Megaphone className="h-3 w-3" />
+                Announcement
+              </button>
+              {isLoadingChat && <span className="text-[10px] font-bold text-gray-500">Syncing messages...</span>}
+            </div>
+
+            <form onSubmit={handleSendChat} className="flex gap-2">
+              <input
+                type="text"
+                value={chatInput}
+                onChange={handleChatInputChange}
+                placeholder={isAnnouncementMode ? "Broadcast host announcement..." : isUserRegistered ? "Transmit message logs..." : "Acquire ticket to join space channel..."}
+                disabled={!isUserRegistered}
+                className="flex-1 bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#6C47FF] disabled:opacity-50"
+              />
+              <Button 
+                type="submit" 
+                disabled={!isUserRegistered || !chatInput.trim()} 
+                className="bg-[#6C47FF] hover:bg-[#5835e5] px-4 py-2 rounded-xl text-xs font-bold"
+              >
+                <Send className="h-3 w-3 mr-1" />
+                Send
+              </Button>
+            </form>
           </Card>
 
           {/* ATTENDEE PORTAL (Visible if Registered) */}
@@ -801,6 +1085,183 @@ export const EventDetails = () => {
               </div>
             </Card>
           )}
+
+          {/* Organizer Profile Card */}
+          {(() => {
+            const organizerProfile = typeof event.organizer === 'object' ? event.organizer : null;
+            const organizerName = organizerProfile?.name || event.organizer || (event.category === 'AI & ML' || event.category === 'Systems' || event.category === 'Security' ? 'TechX' : event.category === 'Web3 & Blockchain' ? 'Crypto Guild' : event.category === 'Design' ? 'UI/UX Pro' : 'Independent Organizer');
+            const organizerId = organizerProfile?.id || event.organizerId || organizerName.toLowerCase().replace(/\s/g, '-');
+            const isOrgFollowed = isFollowing(organizerId);
+
+            return (
+              <Card className="p-5 bg-white/5 border border-white/10 rounded-2xl space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#6C47FF] to-[#00C896] flex items-center justify-center font-black text-white text-sm overflow-hidden">
+                    {organizerProfile?.avatarUrl ? (
+                      <img src={organizerProfile.avatarUrl} alt={organizerName} className="h-full w-full object-cover" />
+                    ) : (
+                      organizerName.slice(0, 2).toUpperCase()
+                    )}
+                  </div>
+                  <div>
+                    <h4 className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">Hosted By</h4>
+                    <button 
+                      onClick={() => navigate(`/organizer/${organizerId}`)}
+                      className="text-sm font-bold text-white hover:text-[#6C47FF] transition-colors"
+                    >
+                      {organizerName}
+                    </button>
+                  </div>
+                </div>
+                <Button
+                  onClick={() => {
+                    if (isOrgFollowed) unfollow(organizerId);
+                    else follow(organizerId);
+                  }}
+                  variant="outline"
+                  className={`w-full py-2 text-xs font-bold ${
+                    isOrgFollowed
+                      ? 'border-red-500/30 text-red-400 hover:bg-red-500/10'
+                      : 'border-white/10 hover:bg-white/5 text-white'
+                  }`}
+                >
+                  {isOrgFollowed ? 'Unfollow Host' : 'Follow Host'}
+                </Button>
+              </Card>
+            );
+          })()}
+
+        </div>
+      </div>
+
+      {/* Attendee Profile Modal */}
+      {selectedProfileCard && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setSelectedProfileCard(null)}>
+          <Card 
+            className="w-full max-w-sm bg-[#0f0f0f] border-white/10 p-6 space-y-4 relative"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-brand-cyan to-brand-purple flex items-center justify-center text-xl font-bold text-white shadow-lg">
+                {selectedProfileCard.avatar}
+              </div>
+              <div>
+                <h4 className="font-bold text-lg text-white">{selectedProfileCard.name}</h4>
+                <span className="text-[10px] text-[#00C896] font-bold uppercase tracking-wider">Attendee Node</span>
+              </div>
+            </div>
+            <p className="text-xs text-gray-400">{selectedProfileCard.bio}</p>
+            <div className="border-t border-white/10 pt-3 text-xs space-y-2">
+              <div>
+                <span className="text-gray-500 font-bold block uppercase tracking-wider text-[9px] mb-1">Interests</span>
+                <div className="flex flex-wrap gap-1">
+                  {selectedProfileCard.interests.map(int => (
+                    <span key={int} className="px-2 py-0.5 bg-[#6C47FF]/10 text-[#a78bfa] border border-[#6C47FF]/20 rounded-md text-[10px] font-bold">
+                      {int}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="flex justify-between items-center text-gray-400 pt-1">
+                <span>Mutual Events:</span>
+                <span className="text-white font-bold">{selectedProfileCard.mutualEvents}</span>
+              </div>
+              {selectedProfileCard.mutualInterests?.length > 0 && (
+                <div>
+                  <span className="text-gray-500 font-bold block uppercase tracking-wider text-[9px] mb-1">Mutual Interests</span>
+                  <div className="flex flex-wrap gap-1">
+                    {selectedProfileCard.mutualInterests.map(int => (
+                      <span key={int} className="px-2 py-0.5 bg-brand-cyan/10 text-brand-cyan border border-brand-cyan/20 rounded-md text-[10px] font-bold">
+                        {int}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button onClick={() => setSelectedProfileCard(null)} variant="outline" className="text-xs py-1.5 px-4">
+                Close
+              </Button>
+              <Button 
+                onClick={() => {
+                  if (following.includes(selectedProfileCard.id)) unfollow(selectedProfileCard.id);
+                  else follow(selectedProfileCard.id);
+                }} 
+                className={`text-xs py-1.5 px-4 font-bold ${
+                  following.includes(selectedProfileCard.id)
+                    ? 'bg-red-500/10 text-red-400 border border-red-500/20'
+                    : 'bg-[#6C47FF] hover:bg-[#5835e5]'
+                }`}
+              >
+                {following.includes(selectedProfileCard.id) ? 'Unfollow' : 'Follow'}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* REVIEWS SECTION */}
+      <div className="space-y-6 pt-8 border-t border-card-border/40">
+        <h3 className="text-xl font-extrabold text-white flex items-center gap-2">
+          <StarIcon className="h-5 w-5 text-yellow-400" />
+          Event Telemetry (Reviews)
+        </h3>
+        
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Card className="p-6 border-card-border bg-zinc-950/40 lg:col-span-1 h-fit">
+            <div className="text-center mb-6">
+              <h4 className="text-5xl font-black text-white">4.8</h4>
+              <div className="flex justify-center text-yellow-400 my-2">
+                {[1,2,3,4,5].map(i => <StarIcon key={i} className={`h-5 w-5 ${i === 5 ? 'opacity-50' : ''}`} fill="currentColor" />)}
+              </div>
+              <p className="text-xs text-brand-muted">Based on 124 neural links</p>
+            </div>
+            <div className="space-y-2 text-xs font-mono">
+              {[5,4,3,2,1].map(star => (
+                <div key={star} className="flex items-center gap-2">
+                  <span className="w-4">{star}</span>
+                  <StarIcon className="h-3 w-3 text-brand-muted" />
+                  <div className="flex-1 h-2 bg-zinc-900 rounded-full overflow-hidden">
+                    <div className="h-full bg-yellow-400" style={{ width: star === 5 ? '80%' : star === 4 ? '15%' : '0%' }}></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <div className="lg:col-span-2 space-y-4">
+            {isUserCheckedIn && (
+              <Card className="p-4 border-card-border bg-zinc-950/60 flex items-start gap-4">
+                 <div className="w-10 h-10 rounded-full bg-brand-cyanGlow flex items-center justify-center text-brand-cyan font-bold">You</div>
+                 <div className="flex-1 space-y-2">
+                   <div className="flex text-zinc-700 hover:text-yellow-400 transition-colors cursor-pointer">
+                     {[1,2,3,4,5].map(i => <StarIcon key={i} className="h-5 w-5" />)}
+                   </div>
+                   <textarea className="w-full bg-black/50 border border-card-border rounded-lg p-3 text-sm text-white outline-none focus:border-brand-cyan" rows={2} placeholder="Transmit your experience logs..."></textarea>
+                   <Button variant="primary" className="text-xs py-1.5 px-4"><Send className="w-3 h-3 mr-2" /> Broadcast Review</Button>
+                 </div>
+              </Card>
+            )}
+
+            {[1, 2].map(i => (
+              <Card key={i} className="p-4 border-card-border bg-zinc-950/30">
+                <div className="flex items-start justify-between mb-2">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-brand-purple/20 flex items-center justify-center text-brand-purple text-xs font-bold">U{i}</div>
+                    <div>
+                      <h5 className="text-sm font-bold text-white">Verified Node #{840 + i}</h5>
+                      <span className="text-[10px] text-brand-muted">2 cycles ago</span>
+                    </div>
+                  </div>
+                  <div className="flex text-yellow-400">
+                    {[1,2,3,4,5].map(s => <StarIcon key={s} className="h-3 w-3" fill="currentColor" />)}
+                  </div>
+                </div>
+                <p className="text-sm text-gray-300">Optimal execution flow. The environment parameters were precisely as documented in the schema.</p>
+              </Card>
+            ))}
+          </div>
         </div>
       </div>
 

@@ -12,6 +12,9 @@ import EventSupplier from './event_supplier.model.js';
 import Notification from './notification.model.js';
 import Feedback from './feedback.model.js';
 import RefreshToken from './refresh_token.model.js';
+import Follower from './follower.model.js';
+import ChatMessage from './chat_message.model.js';
+import Activity from './activity.model.js';
 
 // ========================================================
 // DATABASE ASSOCIATIONS
@@ -24,6 +27,10 @@ User.hasMany(Volunteer, { foreignKey: 'user_id', as: 'volunteerRoles', onDelete:
 User.hasMany(Notification, { foreignKey: 'user_id', as: 'notifications', onDelete: 'CASCADE' });
 User.hasMany(Feedback, { foreignKey: 'attendee_id', as: 'feedbacks', onDelete: 'CASCADE' });
 User.hasMany(RefreshToken, { foreignKey: 'user_id', as: 'refreshTokens', onDelete: 'CASCADE' });
+
+// 1.2 Follower Associations
+User.belongsToMany(User, { through: Follower, as: 'Followers', foreignKey: 'organizer_id', otherKey: 'follower_id' });
+User.belongsToMany(User, { through: Follower, as: 'Following', foreignKey: 'follower_id', otherKey: 'organizer_id' });
 
 // 1.5 RefreshToken Associations
 RefreshToken.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
@@ -69,6 +76,18 @@ Notification.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 Feedback.belongsTo(Event, { foreignKey: 'event_id', as: 'event' });
 Feedback.belongsTo(User, { foreignKey: 'attendee_id', as: 'attendee' });
 
+// 12. ChatMessage Associations
+ChatMessage.belongsTo(Event, { foreignKey: 'event_id', as: 'event' });
+ChatMessage.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+Event.hasMany(ChatMessage, { foreignKey: 'event_id', as: 'chatMessages', onDelete: 'CASCADE' });
+User.hasMany(ChatMessage, { foreignKey: 'user_id', as: 'chatMessages', onDelete: 'CASCADE' });
+
+// 13. Activity Associations
+Activity.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+Activity.belongsTo(User, { foreignKey: 'target_user_id', as: 'targetUser' });
+Activity.belongsTo(Event, { foreignKey: 'event_id', as: 'event' });
+User.hasMany(Activity, { foreignKey: 'user_id', as: 'activities', onDelete: 'CASCADE' });
+
 const db = {
   sequelize,
   User,
@@ -84,6 +103,9 @@ const db = {
   Notification,
   Feedback,
   RefreshToken,
+  Follower,
+  ChatMessage,
+  Activity,
 };
 
 export {
@@ -101,6 +123,9 @@ export {
   Notification,
   Feedback,
   RefreshToken,
+  Follower,
+  ChatMessage,
+  Activity,
 };
 
 export default db;

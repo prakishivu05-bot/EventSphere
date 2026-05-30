@@ -66,3 +66,8 @@ export const getAttendanceAnalytics = asyncHandler(async (req, res) => {
   }
   return ApiResponse.success(res, 'Attendance analytics retrieved successfully.', analytics);
 });
+
+export const getEventAttendees = asyncHandler(async (req, res) => {
+  const attendees = await EventService.getEventAttendees(req.params.id, req.user.id);
+  return ApiResponse.success(res, 'Event attendees retrieved successfully.', attendees);
+});

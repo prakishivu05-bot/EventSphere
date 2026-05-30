@@ -1,0 +1,45 @@
+name: Production Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install frontend
+        working-directory: frontend
+        run: npm ci --legacy-peer-deps
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+      - name: Install backend
+        working-directory: backend
+        run: npm ci
+      - name: Backend import smoke
+        working-directory: backend
+        run: node -e "import('./src/app.js').then(() => console.log('backend imports ok'))"
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: build-test
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production images
+        run: docker compose --env-file .env.production build
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: docker
+    if: github.event_name == 'push'
+    steps:
+      - name: Deployment hook
+        run: echo "Connect this step to your registry, host, or Kubernetes rollout."

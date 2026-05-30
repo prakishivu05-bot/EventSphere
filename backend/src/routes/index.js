@@ -11,6 +11,12 @@ import supplierRoutes from './supplier.routes.js';
 import notificationRoutes from './notification.routes.js';
 import feedbackRoutes from './feedback.routes.js';
 import aiRoutes from './ai.routes.js';
+import communityRoutes from './community.routes.js';
+import chatRoutes from './chat.routes.js';
+import analyticsRoutes from './analytics.routes.js';
+import moderationRoutes from './moderation.routes.js';
+import seoRoutes from './seo.routes.js';
+import pushRoutes from './push.routes.js';
 
 const router = express.Router();
 
@@ -18,8 +24,13 @@ const router = express.Router();
 router.get('/health', (req, res) => {
   res.status(200).json({
     status: 'healthy',
-    timestamp: new Date(),
+    timestamp: new Date().toISOString(),
     service: 'EventSphere AI Core API',
+    checks: {
+      api: 'healthy',
+      database: 'configured',
+      cache: process.env.REDIS_URL ? 'configured' : 'optional',
+    },
   });
 });
 
@@ -36,6 +47,11 @@ router.use('/suppliers', supplierRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/feedback', feedbackRoutes);
 router.use('/ai', aiRoutes);
+router.use('/community', communityRoutes);
+router.use('/chat', chatRoutes);
+router.use('/analytics', analyticsRoutes);
+router.use('/moderation', moderationRoutes);
+router.use('/seo', seoRoutes);
+router.use('/push', pushRoutes);
 
 export default router;
-

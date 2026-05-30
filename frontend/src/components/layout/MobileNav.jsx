@@ -1,11 +1,13 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, LayoutDashboard, Calendar, Settings, LogOut, Layers } from 'lucide-react';
+import { X, LayoutDashboard, Calendar, Settings, LogOut, Layers, BarChart3, Shield } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { cn } from '../../utils/cn';
 
 export const MobileNav = ({ isOpen, onClose }) => {
+  const { t } = useTranslation();
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
 
@@ -16,9 +18,11 @@ export const MobileNav = ({ isOpen, onClose }) => {
   };
 
   const navItems = [
-    { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-    { name: 'Events', path: '/events', icon: Calendar },
-    { name: 'Settings', path: '/settings', icon: Settings },
+    { name: t('nav.dashboard'), path: '/dashboard', icon: LayoutDashboard },
+    { name: t('nav.events'), path: '/events', icon: Calendar },
+    { name: t('nav.analytics'), path: '/analytics', icon: BarChart3 },
+    ...(user?.role === 'ADMIN' ? [{ name: t('nav.moderation'), path: '/moderation', icon: Shield }] : []),
+    { name: t('nav.settings'), path: '/settings', icon: Settings },
   ];
 
   return (
@@ -55,6 +59,7 @@ export const MobileNav = ({ isOpen, onClose }) => {
                 </div>
                 <button
                   onClick={onClose}
+                  aria-label={t('common.close')}
                   className="rounded-lg p-1.5 text-brand-muted hover:bg-white/5 hover:text-white transition-all"
                 >
                   <X className="h-5 w-5" />
@@ -101,8 +106,8 @@ export const MobileNav = ({ isOpen, onClose }) => {
                   <span className="text-sm font-bold text-white uppercase">{user?.name?.slice(0, 2) || 'US'}</span>
                 </div>
                 <div className="flex flex-col min-w-0">
-                  <span className="text-sm font-medium text-white truncate">{user?.name || 'User Profile'}</span>
-                  <span className="text-xs text-brand-muted truncate">{user?.role || 'Guest'}</span>
+                  <span className="text-sm font-medium text-white truncate">{user?.name || t('common.userProfile')}</span>
+                  <span className="text-xs text-brand-muted truncate">{user?.role || t('common.guest')}</span>
                 </div>
               </div>
               <button
@@ -110,7 +115,7 @@ export const MobileNav = ({ isOpen, onClose }) => {
                 className="w-full flex items-center justify-center gap-2 rounded-xl bg-rose-500/10 border border-rose-500/20 px-4 py-3 text-sm font-medium text-rose-500 hover:bg-rose-500 hover:text-white transition-all duration-200"
               >
                 <LogOut className="h-4.5 w-4.5" />
-                <span>Logout</span>
+                <span>{t('nav.logout')}</span>
               </button>
             </div>
           </motion.div>

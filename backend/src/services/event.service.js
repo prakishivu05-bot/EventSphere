@@ -6,6 +6,18 @@ import Payment from '../models/payment.model.js';
 import Attendance from '../models/attendance.model.js';
 import sequelize from '../config/database.js';
 
+const parseInterests = (interests) => {
+  if (!interests) return [];
+  if (Array.isArray(interests)) return interests;
+  try {
+    const parsed = JSON.parse(interests);
+    if (Array.isArray(parsed)) return parsed;
+  } catch {
+    // Fall through to comma-separated parsing.
+  }
+  return String(interests).split(',').map(i => i.trim()).filter(Boolean);
+};
+
 export class EventService {
   static async createEvent(data) {
     // Set available seats equal to capacity on creation
@@ -32,7 +44,7 @@ export class EventService {
       where: whereClause,
       include: [
         { model: Venue, as: 'venue', attributes: ['name', 'address', 'capacity'] },
-        { model: User, as: 'organizer', attributes: ['id', 'name', 'email'] },
+        { model: User, as: 'organizer', attributes: ['id', 'name', 'email', 'avatarUrl', 'bio'] },
       ],
     });
   }
@@ -41,7 +53,7 @@ export class EventService {
     return await Event.findByPk(id, {
       include: [
         { model: Venue, as: 'venue', attributes: ['name', 'address', 'capacity'] },
-        { model: User, as: 'organizer', attributes: ['id', 'name', 'email'] },
+        { model: User, as: 'organizer', attributes: ['id', 'name', 'email', 'avatarUrl', 'bio'] },
       ],
     });
   }
@@ -154,6 +166,59 @@ export class EventService {
       }
     );
     return result && result.length > 0 ? result[0] : null;
+  }
+
+  static async getEventAttendees(eventId, loggedInUserId) {
+    const registrations = await Registration.findAll({
+      where: { eventId, status: 'CONFIRMED' },
+      include: [{
+        model: User,
+        as: 'attendee',
+        attributes: ['id', 'name', 'avatarUrl', 'bio', 'interests']
+      }]
+    });
+
+    const attendees = registrations.map(r => r.attendee).filter(Boolean);
+
+    // Get logged in user registrations
+    const myRegistrations = await Registration.findAll({
+      where: { attendeeId: loggedInUserId, status: 'CONFIRMED' },
+      attributes: ['eventId']
+    });
+    const myEventIds = myRegistrations.map(r => r.eventId);
+
+    const loggedInUser = await User.findByPk(loggedInUserId, { attributes: ['interests'] });
+    const myInterests = parseInterests(loggedInUser?.interests).map(i => i.toLowerCase());
+
+    const result = [];
+    for (const attendee of attendees) {
+      if (attendee.id === loggedInUserId) continue; // skip logged-in user
+
+      // Calculate mutual events
+      const attendeeRegs = await Registration.findAll({
+        where: { attendeeId: attendee.id, status: 'CONFIRMED' },
+        attributes: ['eventId']
+      });
+      const attendeeEventIds = attendeeRegs.map(r => r.eventId);
+      const mutualEventCount = attendeeEventIds.filter(id => myEventIds.includes(id)).length;
+
+      // Calculate mutual interests
+      const attendeeInterestLabels = parseInterests(attendee.interests);
+      const attendeeInterests = attendeeInterestLabels.map(i => i.toLowerCase());
+      const commonInterests = attendeeInterests.filter(i => myInterests.includes(i));
+
+      result.push({
+        id: attendee.id,
+        name: attendee.name,
+        avatar: attendee.avatarUrl || attendee.name.slice(0, 2).toUpperCase(),
+        bio: attendee.bio || 'EventSphere member.',
+        interests: attendeeInterestLabels,
+        mutualEvents: mutualEventCount,
+        mutualInterests: commonInterests.map(i => i.charAt(0).toUpperCase() + i.slice(1))
+      });
+    }
+
+    return result;
   }
 }
 

@@ -34,6 +34,11 @@ const Registration = sequelize.define('Registration', {
     allowNull: false,
     defaultValue: 'PENDING',
   },
+  qrCode: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+    field: 'qr_code',
+  },
 }, {
   tableName: 'registrations',
   indexes: [

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <rect width="1280" height="720" fill="#050507"/>
+  <circle cx="640" cy="340" r="140" fill="none" stroke="#06b6d4" stroke-width="28"/>
+  <path d="M520 380c80-150 160-150 240 0" fill="none" stroke="#8b5cf6" stroke-width="28" stroke-linecap="round"/>
+  <circle cx="640" cy="340" r="38" fill="#ec4899"/>
+  <text x="640" y="560" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="54" font-weight="800" text-anchor="middle">EventSphere AI</text>
+</svg>

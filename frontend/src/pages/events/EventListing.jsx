@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { PageWrapper } from '../../components/layout/PageWrapper';
 import { useEventStore } from '../../stores/useEventStore';
 import { useAuthStore } from '../../stores/useAuthStore';
@@ -20,10 +21,13 @@ import {
   ExternalLink,
   Plus
 } from 'lucide-react';
+import { SEO } from '../../components/seo/SEO';
+import { formatCurrency, formatDate, formatNumber } from '../../utils/locale';
 
 const CATEGORIES = ['All', 'AI & ML', 'Web3 & Blockchain', 'Systems', 'Design', 'Security'];
 
 export const EventListing = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { events, toggleBookmark } = useEventStore();
   const { user } = useAuthStore();
@@ -105,6 +109,7 @@ export const EventListing = () => {
 
   return (
     <PageWrapper className="space-y-8 animate-fade-in pb-16">
+      <SEO title={`${t('events.title')} | EventSphere AI`} description={t('events.subtitle')} jsonLd={{ '@context': 'https://schema.org', '@type': 'CollectionPage', name: t('events.title') }} />
       {/* 1. FUTURISTIC HEADER */}
       <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6 p-8 bg-zinc-950/40 border border-card-border/80 rounded-2xl overflow-hidden shadow-glass backdrop-blur-md">
         <div className="absolute top-0 right-0 w-80 h-80 bg-brand-cyan/5 rounded-full blur-[100px] pointer-events-none" />
@@ -113,13 +118,13 @@ export const EventListing = () => {
         <div className="space-y-2 z-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-brand-cyanGlow border border-brand-cyan/20 rounded-full text-xs font-bold text-brand-cyan tracking-wider uppercase">
             <Sparkles className="h-3.5 w-3.5 animate-pulse" />
-            Metaverse Portal Active
+            {t('events.title')}
           </div>
           <h1 className="text-4xl font-extrabold text-white tracking-tight sm:text-5xl">
-            Explore <span className="bg-gradient-to-r from-brand-cyan to-brand-purple bg-clip-text text-transparent">Event Horizon</span>
+            {t('events.title')}
           </h1>
           <p className="text-brand-muted text-sm sm:text-base max-w-xl">
-            Discover hyper-collaborative workshops, deep tech hackathons, and certified interactive developer modules inside EventSphere AI.
+            {t('events.subtitle')}
           </p>
         </div>
 
@@ -130,7 +135,7 @@ export const EventListing = () => {
             className="shadow-glow-purple border border-brand-purple/30 z-10 self-start md:self-center flex items-center gap-2"
           >
             <Plus className="h-4 w-4" />
-            Launch Event Space
+            {t('events.create')}
           </Button>
         )}
       </div>
@@ -144,7 +149,7 @@ export const EventListing = () => {
             <div className="flex items-center justify-between pb-4 border-b border-card-border/60 mb-6">
               <h2 className="text-md font-bold text-white flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-brand-cyan" />
-                Filter Matrix
+                {t('events.filterTitle')}
               </h2>
               <button 
                 onClick={() => {
@@ -155,15 +160,15 @@ export const EventListing = () => {
                 }}
                 className="text-xs font-semibold text-brand-cyan hover:underline transition-all"
               >
-                Reset Grid
+                {t('common.reset')}
               </button>
             </div>
 
             {/* Price Slider */}
             <div className="space-y-3 mb-6">
               <div className="flex justify-between items-center text-xs font-bold">
-                <span className="text-brand-muted">MAX TICKET PRICE</span>
-                <span className="text-brand-cyan font-mono">${maxPrice}.00</span>
+                <span className="text-brand-muted">{t('events.maxTicketPrice')}</span>
+                <span className="text-brand-cyan font-mono">{formatCurrency(maxPrice)}</span>
               </div>
               <input 
                 type="range" 
@@ -175,14 +180,14 @@ export const EventListing = () => {
                 className="w-full h-1 bg-zinc-900 rounded-lg appearance-none cursor-pointer accent-brand-cyan"
               />
               <div className="flex justify-between text-[10px] text-zinc-500 font-mono">
-                <span>$0</span>
-                <span>$250</span>
+                <span>{formatCurrency(0)}</span>
+                <span>{formatCurrency(250)}</span>
               </div>
             </div>
 
             {/* Category Select Vertical List */}
             <div className="space-y-2 mb-6">
-              <span className="text-xs font-bold text-brand-muted uppercase tracking-wider">Vertical Sphere</span>
+              <span className="text-xs font-bold text-brand-muted uppercase tracking-wider">{t('events.category')}</span>
               <div className="flex flex-col gap-1.5 pt-1.5">
                 {CATEGORIES.map((cat) => (
                   <button
@@ -212,7 +217,7 @@ export const EventListing = () => {
                 className="rounded border-zinc-800 bg-zinc-950 text-brand-cyan focus:ring-brand-cyan focus:ring-offset-black h-4 w-4"
               />
               <span className="text-xs font-bold text-brand-muted group-hover:text-white transition-all">
-                Seats Available Only
+                {t('events.availableOnly')}
               </span>
             </label>
           </Card>
@@ -228,7 +233,7 @@ export const EventListing = () => {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-brand-muted" />
               <input
                 type="text"
-                placeholder="Search event coordinates..."
+                placeholder={t('events.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -242,25 +247,25 @@ export const EventListing = () => {
             <div className="flex items-center gap-2 w-full sm:w-auto self-stretch sm:self-auto justify-between sm:justify-start">
               <span className="text-xs font-bold text-brand-muted whitespace-nowrap flex items-center gap-1">
                 <ArrowUpDown className="h-3.5 w-3.5" />
-                Sort By
+                {t('events.sortBy')}
               </span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 className="bg-black border border-card-border rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-brand-cyan cursor-pointer"
               >
-                <option value="newest">Temporal: Newest First</option>
-                <option value="oldest">Temporal: Oldest First</option>
-                <option value="price-asc">Price: Low to High</option>
-                <option value="price-desc">Price: High to Low</option>
-                <option value="capacity">Capacity: Largest First</option>
+                <option value="newest">{t('events.newest')}</option>
+                <option value="oldest">{t('events.oldest')}</option>
+                <option value="price-asc">{t('events.priceAsc')}</option>
+                <option value="price-desc">{t('events.priceDesc')}</option>
+                <option value="capacity">{t('events.capacity')}</option>
               </select>
             </div>
           </div>
 
           {/* Events Count summary */}
           <div className="text-xs font-semibold text-brand-muted px-1">
-            CRUNCHED NODES: <span className="text-brand-cyan font-bold">{filteredEvents.length}</span> EVENTS DETECTED
+            {t('events.eventsFound', { count: filteredEvents.length })}
           </div>
 
           {/* Grid Render */}
@@ -314,7 +319,7 @@ export const EventListing = () => {
                             ? 'bg-amber-950/80 text-amber-300 border border-amber-500/35'
                             : 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/35'
                       }`}>
-                        {isSoldOut ? 'SPACE FULL' : `${remaining} SEATS LEFT`}
+                        {isSoldOut ? t('events.soldOut') : t('events.seatsLeft', { count: remaining })}
                       </div>
                     </div>
 
@@ -344,10 +349,7 @@ export const EventListing = () => {
                         <div className="flex items-center gap-1.5">
                           <Calendar className="h-3.5 w-3.5 text-brand-cyan" />
                           <span>
-                            {new Date(evt.date).toLocaleDateString(undefined, { 
-                              month: 'short', 
-                              day: 'numeric' 
-                            })}
+                            {formatDate(evt.date, { month: 'short', day: 'numeric' })}
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -356,11 +358,11 @@ export const EventListing = () => {
                         </div>
                         <div className="flex items-center gap-1.5">
                           <Users className="h-3.5 w-3.5 text-brand-purple" />
-                          <span>{evt.registered} / {evt.capacity} Regs</span>
+                          <span>{formatNumber(evt.registered)} / {formatNumber(evt.capacity)}</span>
                         </div>
                         <div className="flex items-center gap-1.5 font-bold text-white font-mono">
                           <DollarSign className="h-3.5 w-3.5 text-brand-cyan" />
-                          <span>{priceValue === 0 ? 'FREE' : `$${priceValue.toFixed(2)}`}</span>
+                          <span>{priceValue === 0 ? t('common.free') : formatCurrency(priceValue)}</span>
                         </div>
                       </div>
                       
@@ -371,7 +373,7 @@ export const EventListing = () => {
                           className="w-full flex items-center justify-center gap-1.5 text-xs py-2 text-white font-bold"
                           onClick={() => navigate(`/events/${evt.id}`)}
                         >
-                          Access Space
+                          {t('events.accessEvent')}
                           <ExternalLink className="h-3 w-3" />
                         </Button>
                       </div>
@@ -383,9 +385,9 @@ export const EventListing = () => {
           ) : (
             <Card className="flex flex-col items-center justify-center py-16 px-4 text-center border-dashed border-card-border bg-black/20">
               <Search className="h-10 w-10 text-brand-muted mb-4 animate-bounce" />
-              <h3 className="text-md font-bold text-white mb-1">No Coordinate Matches</h3>
+              <h3 className="text-md font-bold text-white mb-1">{t('events.noMatches')}</h3>
               <p className="text-brand-muted text-xs max-w-xs mb-6">
-                Your search query or filter array yielded zero active nodes. Try resetting the filters.
+                {t('events.noMatchesHelp')}
               </p>
               <Button 
                 variant="outline"
@@ -396,7 +398,7 @@ export const EventListing = () => {
                   setSearchQuery('');
                 }}
               >
-                Reset Grid Matrix
+                {t('common.reset')}
               </Button>
             </Card>
           )}
@@ -409,7 +411,7 @@ export const EventListing = () => {
                 disabled={currentPage === 1}
                 className="px-3 py-1.5 text-xs font-bold border border-card-border bg-black rounded-lg text-brand-muted disabled:opacity-40 disabled:cursor-not-allowed hover:text-white hover:border-brand-cyan transition-all"
               >
-                Previous
+                {t('common.previous')}
               </button>
               
               <div className="flex items-center gap-1.5">
@@ -433,7 +435,7 @@ export const EventListing = () => {
                 disabled={currentPage === totalPages}
                 className="px-3 py-1.5 text-xs font-bold border border-card-border bg-black rounded-lg text-brand-muted disabled:opacity-40 disabled:cursor-not-allowed hover:text-white hover:border-brand-cyan transition-all"
               >
-                Next
+                {t('common.next')}
               </button>
             </div>
           )}

@@ -61,6 +61,29 @@ const User = sequelize.define('User', {
     allowNull: true,
     field: 'reset_password_expires',
   },
+  avatarUrl: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    field: 'avatar_url',
+  },
+  bio: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+  },
+  interests: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+  },
+  bannerUrl: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    field: 'banner_url',
+  },
+  socialLinks: {
+    type: DataTypes.JSON,
+    allowNull: true,
+    field: 'social_links',
+  },
 }, {
   // Exclude password field by default when parsing queries
   defaultScope: {
